@@ -8,9 +8,9 @@
     "footer": "Spotify Skip Tracker & Coach · Personal dashboard",
     "demoNotice": {
       "heading": "Public Demo",
-      "body": "This is a public read-only demo using constructed sample data.",
-      "loginUnavailable": "\"Log in with Spotify\" only works when you self-host this project with your own Spotify Developer credentials.",
-      "reason": "On this demo, you can explore the app without logging in. This is due to Spotify's Development Mode restrictions, not a bug in the app.",
+      "body": "This demo is read-only and uses constructed sample data — feel free to explore all features.",
+      "loginUnavailable": "\"Log in with Spotify\" is intentionally unavailable in the public demo.",
+      "reason": "Spotify's API (Development Mode) restricts login to the account owner only. To analyse your own Spotify account, self-host the application with your own Spotify Developer credentials.",
       "installLink": "Installation Guide →"
     }
   },

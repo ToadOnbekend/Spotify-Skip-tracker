@@ -11,16 +11,9 @@
 ![Dashboard screenshot](docs/screenshots/Dashboard.png)
 
 ---
-## 💬 Community
-
-This project was recently shared on Reddit and received lots of valuable feedback from the Spotify community.
-
-**Join the discussion:**
-https://www.reddit.com/r/truespotify/comments/1unh711/update_im_the_18yo_who_built_a_spotify_skip/
 
 ## Features
 
----
 ### Core Tracking
 - **Cross-device skip detection** — polls the Spotify Web API every 7 seconds and detects skips retroactively when the next track starts
 - **Accurate skip logic** — a track is only counted as skipped if less than 90% was played, more than 30 seconds remained, and the skip was not caused by a shuffle toggle or playlist switch
@@ -231,6 +224,10 @@ No `frontend/.env.local` file is needed for local development. The Vite dev serv
 
 For production (Vercel), the API URL is resolved automatically based on the hostname. No environment variable configuration is required in Vercel beyond what is set in the Vercel dashboard.
 
+| Variable | When required | Description |
+|---|---|---|
+| `VITE_IS_PUBLIC_DEMO` | Optional | Set to `true` when hosting a public demo. Displays an informational notice on the login page explaining that "Log in with Spotify" is unavailable and that the data is constructed sample data. Leave unset for all self-hosted installations. |
+
 ---
 
 ## Development
@@ -424,19 +421,7 @@ The project is feature-complete in its core tracking and dashboard functionality
 See [`UX_BACKLOG.md`](UX_BACKLOG.md) for the full prioritised backlog.
 
 ---
-## Community & Feedback
 
-Spotify Skip Tracker started as a personal project and has grown thanks to feedback from the community.
-
-If you've tried the app, have ideas for improvements, or just want to follow the discussion, you're very welcome to join.
-
-- GitHub Issues – for bug reports and feature requests
-- GitHub Discussions – for questions and ideas (if enabled)
-- Original Reddit thread: https://www.reddit.com/r/truespotify/comments/1unh711/update_im_the_18yo_who_built_a_spotify_skip/
-
-I'd love to hear from anyone using the project. Whether you're using it personally, self-hosting it, or just exploring the code, feel free to reach out!
-
----
 ## Contributing
 
 Contributions are welcome. Please open an issue before submitting a pull request so the change can be discussed first.

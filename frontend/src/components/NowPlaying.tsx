@@ -15,7 +15,7 @@ export function NowPlaying() {
   const { data, error } = useQuery({
     queryKey: ["now"],
     queryFn: api.nowPlaying,
-    refetchInterval: 10_000,
+    refetchInterval: 5000,
     staleTime: 0,
   });
 
