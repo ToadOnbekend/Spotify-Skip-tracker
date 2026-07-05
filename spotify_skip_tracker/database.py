@@ -163,15 +163,14 @@ def _create_tables(conn) -> None:
         conn,
         """
         CREATE TABLE IF NOT EXISTS user_tokens (
-            user_id          TEXT        PRIMARY KEY,
-            refresh_token    TEXT        NOT NULL,
-            access_token     TEXT,
-            expires_at       REAL,
-            display_name     TEXT,
-            scope            TEXT,
-            created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-            last_active      TIMESTAMPTZ,
-            tracking_enabled BOOLEAN     NOT NULL DEFAULT TRUE
+            user_id       TEXT        PRIMARY KEY,
+            refresh_token TEXT        NOT NULL,
+            access_token  TEXT,
+            expires_at    REAL,
+            display_name  TEXT,
+            scope         TEXT,
+            created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            last_active   TIMESTAMPTZ
         )
         """,
     )
@@ -192,8 +191,6 @@ def _migrate(conn) -> None:
     _migrate_now_playing_per_user(conn)
     _migrate_smart_skipper_per_user(conn)
     _migrate_add_auto_skips_user_id(conn)
-    _migrate_add_tracking_enabled(conn)
-    _migrate_backfill_ai_dj_contexts(conn)
 
 
 def _migrate_timestamp_to_timestamptz(conn) -> None:
@@ -1018,21 +1015,15 @@ def get_user_token_row(conn, user_id: str) -> dict | None:
 
 def list_active_user_ids(conn) -> list[str]:
     """
-    Returnerer user_id-er for brukere som skal ha en aktiv tracker-tråd.
+    Returnerer alle user_id-er som har refresh-tokens lagret i databasen,
+    sortert med den sist aktive brukeren først.
 
-    Filtrerer på tracking_enabled = TRUE, slik at brukere med lagret token
-    men deaktivert tracking ikke starter tracker-tråder ved oppstart.
-
-    Skiller dermed eksplisitt mellom «bruker med token i databasen» og
-    «bruker som faktisk skal trackes».
+    Brukes av tracker_manager() (Steg 5) for å starte tracking-tråder
+    ved oppstart.
     """
     rows = execute(
         conn,
-        """
-        SELECT user_id FROM user_tokens
-        WHERE tracking_enabled = TRUE
-        ORDER BY last_active DESC NULLS LAST
-        """,
+        "SELECT user_id FROM user_tokens ORDER BY last_active DESC NULLS LAST",
     ).fetchall()
     return [row[0] for row in rows]
 
@@ -1271,92 +1262,3 @@ def _migrate_add_auto_skips_user_id(conn) -> None:
         )
 
     logger.info("auto_skips user_id-migrasjon fullført.")
-
-
-def _migrate_add_tracking_enabled(conn) -> None:
-    """
-    Legger til tracking_enabled-kolonnen i user_tokens-tabellen.
-
-    Idempotent: hopper over dersom kolonnen allerede finnes.
-
-    Alle eksisterende brukere får tracking_enabled = TRUE slik at
-    oppførselen er identisk med det som var før kolonnen eksisterte.
-    Kolonnen gir fra nå av et eksplisitt skille mellom «bruker med
-    lagret token» og «bruker som skal ha en aktiv tracker-tråd».
-    """
-    cur = execute(
-        conn,
-        """
-        SELECT 1 FROM information_schema.columns
-        WHERE table_schema = 'public'
-          AND table_name = 'user_tokens' AND column_name = 'tracking_enabled'
-        """,
-    )
-    if cur.fetchone() is not None:
-        return  # Allerede migrert
-
-    logger.info("Legger til tracking_enabled-kolonne i user_tokens …")
-    execute(
-        conn,
-        "ALTER TABLE user_tokens ADD COLUMN tracking_enabled BOOLEAN NOT NULL DEFAULT TRUE",
-    )
-    conn.commit()
-    logger.info("user_tokens: tracking_enabled lagt til (alle eksisterende brukere = TRUE).")
-
-
-def _migrate_backfill_ai_dj_contexts(conn) -> None:
-    """
-    Backfiller contexts-tabellen for AI DJ og andre station-avspillinger.
-
-    Spotify AI DJ bruker context.type = "station" med URIer på formatet
-    spotify:station:<subtype>:<id> eller spotify:user:<id>:station:<id>.
-    Disse ble aldri populert i contexts-tabellen av get_context_name() fordi
-    eldre versjoner av koden ikke hadde støtte for station-typen.
-
-    Migrasjonen finner alle unike station-URIer i plays som mangler en rad
-    i contexts, og oppretter dem med name = 'AI DJ'.
-
-    Idempotent: ON CONFLICT (uri) DO NOTHING gjør at eksisterende rader
-    aldri overskrives og at migrasjonen er trygg å kjøre flere ganger.
-    """
-    # Steg 1: oppdater eksisterende rader uten navn (cachet som NULL av en
-    # tidligere versjon av koden som ikke gjenkjente station-typen).
-    updated_cur = execute(
-        conn,
-        """
-        UPDATE contexts
-        SET name = 'AI DJ'
-        WHERE name IS NULL
-          AND (
-              uri LIKE 'spotify:station:%%'
-              OR uri LIKE 'spotify:user:%%:station:%%'
-          )
-        """,
-    )
-    updated = updated_cur.rowcount if updated_cur.rowcount and updated_cur.rowcount > 0 else 0
-
-    # Steg 2: opprett rader for URIer som mangler helt i contexts.
-    inserted_cur = execute(
-        conn,
-        """
-        INSERT INTO contexts (uri, name)
-        SELECT DISTINCT p.context_uri, 'AI DJ'
-        FROM plays p
-        WHERE p.context_uri IS NOT NULL
-          AND (
-              p.context_uri LIKE 'spotify:station:%%'
-              OR p.context_uri LIKE 'spotify:user:%%:station:%%'
-          )
-        ON CONFLICT (uri) DO NOTHING
-        """,
-    )
-    conn.commit()
-    inserted = inserted_cur.rowcount if inserted_cur.rowcount and inserted_cur.rowcount > 0 else 0
-
-    if updated or inserted:
-        logger.info(
-            "AI DJ-kontekster backfyllt: %d oppdatert (NULL→'AI DJ'), %d ny(e) lagt til.",
-            updated, inserted,
-        )
-    else:
-        logger.debug("AI DJ-backfill: ingen endringer nødvendig.")
